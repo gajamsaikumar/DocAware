@@ -13,13 +13,25 @@ class DocumentProcessor:
         self.extractor = TextExtractor()
 
     def clean_pages(self, page_texts):
-        """Clean extracted page text by removing formatting noise and normalising whitespace."""
+        """Normalise spaces and wrapped words without shifting page line numbers."""
 
         clean_page_texts = []
         for page_num, page in page_texts:
-            cleaned = re.sub(r'-\n', '', page)
-            cleaned = re.sub(r'\s+', ' ', cleaned)
-            clean_page_texts.append((page_num, cleaned))
+            # Recognise the same line boundaries as RiskAnalyzer.splitlines().
+            lines = [re.sub(r'\s+', ' ', line).strip()
+                     for line in re.split(r'\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]', page)]
+
+            # Move a wrapped word's continuation onto its starting line, keeping
+            # the continuation line slot so later findings retain their location.
+            # Work backwards to handle words wrapped across several lines.
+            for i in range(len(lines) - 2, -1, -1):
+                if re.search(r'\w-$', lines[i]):
+                    continuation = re.match(r'(\w+\S*)\s*(.*)', lines[i + 1])
+                    if continuation:
+                        lines[i] = lines[i][:-1] + continuation.group(1)
+                        lines[i + 1] = continuation.group(2)
+
+            clean_page_texts.append((page_num, '\n'.join(lines)))
 
         return clean_page_texts
 

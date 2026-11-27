@@ -93,6 +93,8 @@ class RiskAnalyzer:
             lines = page_content.splitlines()
 
             for line_num, line in enumerate(lines, start=1):
+                if not line.strip():
+                    continue
                 if sentence_clean in line.strip().lower() or line.strip().lower() in sentence_clean:
                     return page_num, line_num
 

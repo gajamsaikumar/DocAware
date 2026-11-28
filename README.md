@@ -1,262 +1,51 @@
-#🦞 DocAware
+# 🦞 DocAware
 
-**AI-powered document risk analysis assistant built for the DataVita OpenClaw Challenge.**
+**Upload a contract, find clauses that may need a closer look, and ask questions about the document.**
 
-DocAware helps users understand potentially risky document clauses before committing by combining document processing, AI orchestration, semantic analysis, and conversational document Q&A.
+DocAware is a Streamlit project built for the DataVita OpenClaw Challenge. It combines an OpenClaw scan with local text analysis, then presents potential findings alongside the document.
 
-This project demonstrates a practical legal-tech AI workflow using OpenClaw, OCR, NLP, and LLM-powered document assistance.
+One engineering detail I worked on was preserving useful source locations. PDF extraction can split words across lines or introduce inconsistent spacing. DocAware cleans that text while retaining page and line positions in the extracted text, so findings remain easier to check against the original.
 
----
+![DocAware architecture](docsarchitecture.png)
 
-# Project Overview
+## What it does
 
-Contracts often contain hidden risks that non-technical users may not easily understand.
+- Accepts PDF, DOCX and TXT files.
+- Extracts PDF text page by page, with OCR fallback for scanned PDFs when the required tools are installed. DOCX and TXT content is treated as one page.
+- Uses an OpenClaw agent to look for potential contract red flags.
+- If the agent returns no findings, runs local regex and sentence-embedding checks.
+- Displays detected clauses, a rule-based risk summary and a PDF preview.
+- Provides suggested follow-up questions and a Mistral-powered document Q&A assistant.
 
-DocAware allows users to upload documents and instantly:
+## How the scan works
 
-- Detect risky clauses
-- Understand them in plain English
-- See exact document references
-- Ask follow-up questions conversationally
+1. `DocumentProcessor` extracts and cleans text while retaining page boundaries.
+2. DocAware asks the OpenClaw agent to return potential findings as structured JSON.
+3. If no findings are returned, local checks use regex patterns and the `all-MiniLM-L6-v2` sentence-embedding model. Regex checks match text patterns; sentence embeddings compare sentences by meaning.
+4. Similar findings are combined, then the dashboard displays their categories and a rule-based score.
+5. Users can ask follow-up questions about the document and scan results.
 
-Supported document types:
+The cleaner normalises spacing within each line and joins words split by hyphenated line wraps. It keeps the continuation line's place, including a blank line when needed, so findings later on the page retain their line numbers.
 
-- PDF
-- DOCX
-- TXT
+Regex findings include page and line positions from the extracted text. Semantic matches and agent-provided locations can be approximate or unavailable. Extracted line numbers may differ from the original document's visual layout, so check each result against the original.
 
----
+## Regression tests
 
-# Key Features
+The text-cleaning regression tests cover spacing, different line endings, wrapped words and findings later in the document. After installing the Python dependencies, run them with:
 
-✅ AI-powered document risk analysis  
-✅ OpenClaw agent-based orchestration  
-✅ OCR and document text extraction  
-✅ Semantic clause detection (meaning-based matching)  
-✅ Regex fallback risk detection  
-✅ Exact page + line references for risky clauses  
-✅ Plain-English risk explanations  
-✅ Interactive document Q&A assistant  
-✅ Suggested follow-up negotiation questions  
-✅ PDF viewer inside the application  
-✅ Risk scoring dashboard  
-✅ Docker container support  
-
----
-
-# How the System Works
-
-## 1. Document Upload
-
-The user uploads a document through the Streamlit interface.
-
-Supported formats:
-
-- PDF
-- DOCX
-- TXT
-
----
-
-## 2. Document Processing
-
-The document is processed by the `DocumentProcessor` service.
-
-Responsibilities:
-
-- Extract text page by page
-- Clean formatting noise
-- Preserve page mapping
-- Build combined document text for AI analysis
-
-Output:
-
-- `clean_page_texts`
-- `clean_text`
-
----
-
-## 3. OpenClaw AI Scan (Primary Analysis)
-
-DocAware uses OpenClaw as the primary document analysis orchestrator.
-
-The uploaded document is passed into the OpenClaw scanning pipeline, which attempts to detect risky clauses using the configured agent workflow.
-
-Examples of risks:
-
-- non-refundable payments
-- auto-renewal terms
-- hidden fees
-- liability waivers
-- unilateral changes
-- debt recovery clauses
-
-If OpenClaw successfully detects risks, those results are used directly.
-
----
-
-## 4. Fallback Risk Detection
-
-If OpenClaw does not return results, the application falls back to local analysis.
-
-### Semantic Detection
-
-embedding models:
-
-- `sentence-transformers`
-- `all-MiniLM-L6-v2`
-
-This detects clauses based on meaning, not just exact keywords.
-
-Example:
-
-A clause saying:
-
-> "You may lose your deposit regardless of cancellation reason"
-
-can still match:
-
-> non-refundable payment risk
-
-even if wording differs.
-
----
-
-### Regex Detection
-
-Pattern-based scanning detects exact risky phrases such as:
-
-- "non-refundable"
-- "automatic renewal"
-- "processing fee"
-- "without notice"
-- "indemnify"
-
-Results from semantic and regex scanning are merged to remove duplicates.
-
----
-
-## 5. Risk Scoring
-
-Detected clauses are scored using the internal risk scoring engine.
-
-The dashboard calculates:
-
-- overall risk score
-- severity breakdown
-- total number of detected clauses
-
-Example:
-
-- Overall Score: 7/10
-- High Risks: 3
-- Medium Risks: 2
-
----
-
-## 6. Plain-English Explanations
-
-Each detected clause is explained using Mistral AI.
-
-Instead of legal jargon, users see simple explanations.
-
-Example:
-
-Instead of:
-
-> Broad indemnity clause
-
-Users see:
-
-> This clause may make you financially responsible for losses or damages, even when the other party is partly responsible.
-
----
-
-## 7. Interactive Document Q&A
-
-Users can ask follow-up questions about the uploaded document.
-
-Examples:
-
-- Can I negotiate this clause?
-- What happens if I cancel early?
-- Is this fee legally normal?
-- What risks should I ask about?
-
-The assistant uses:
-
-- uploaded document content
-- scan context
-- previous conversation state
-
-to provide contextual answers.
-
----
-
-# System Architecture
-
-<p align="center">
-  <img src="docsarchitecture.png" alt="DocAware Architecture" width="300">
-</p>
-
-# Project Structure
-
-```text
-docaware/
-│
-├── app.py
-├── requirements.txt
-├── Dockerfile
-├── .dockerignore
-├── .gitignore
-├── README.md
-│
-├── services/
-│   ├── ai_assistant.py
-│   ├── document_processor.py
-│   ├── risk_analyzer.py
-│   └── scanner_service.py
-│
-├── tools/
-│   ├── scanner.py
-│   ├── semantic_scanner.py
-│   └── extract_text.py
-│
-├── data/
-│   └── suggested_questions.py
+```sh
+python -m unittest discover -s tests -v
 ```
 
----
+These tests run offline without loading the sentence-embedding model. They check text cleaning and location handling; they do not establish the accuracy of contract-risk detection, OCR or live OpenClaw and Mistral responses.
 
-# Technology Stack
+## Built with
 
-## Frontend
-- Streamlit
+Python · Streamlit · OpenClaw · Mistral API · sentence-transformers · scikit-learn · PyMuPDF · pdfplumber · python-docx · Tesseract OCR · Docker
 
-## Backend
-- Python
+## Run locally
 
-## Document Processing
-- PyMuPDF
-- pdfplumber
-- python-docx
-- pytesseract OCR
-
-## AI / NLP
-- OpenClaw
-- Mistral AI
-- sentence-transformers
-- PyTorch
-- scikit-learn
-
-## DevOps
-- Docker
-
----
-
-# Installation & Running the Project
-
-## Prerequisites
+### Prerequisites
 
 Before running DocAware, ensure you have:
 
@@ -265,25 +54,27 @@ Before running DocAware, ensure you have:
 - A Mistral API key
 - Tesseract OCR (optional, for scanned PDF support)
 
-## Setup
+### Setup
 
 Clone the repository:
 
 ```bash
 git clone https://github.com/gajamsaikumar/DocAware.git
-cd docaware
+cd DocAware
 ```
 
 Create and activate a virtual environment:
 
-**Windows**
-```bash
+**Windows Command Prompt**
+
+```bat
 python -m venv venv
 venv\Scripts\activate
 ```
 
-**Mac / Linux**
-```bash
+**macOS / Linux**
+
+```sh
 python3 -m venv venv
 source venv/bin/activate
 ```
@@ -306,7 +97,7 @@ Optional (Windows OCR support):
 TESSERACT_PATH=C:\Program Files\Tesseract-OCR\tesseract.exe
 ```
 
-## Running the Application
+### Running the application
 
 Start OpenClaw in one terminal:
 
@@ -328,54 +119,12 @@ Open the application:
 http://localhost:8501
 ```
 
-# Example Use Cases
+For scanned PDF support, also install Tesseract OCR, Poppler and the optional Python dependency `pdf2image`. OCR means optical character recognition: converting text in images into machine-readable text. Tesseract and Poppler must be available to the application.
 
-DocAware can be used for:
+```sh
+python -m pip install pdf2image
+```
 
-- tenancy agreements
-- subscription documents
-- service agreements
-- supplier documents
-- general document review
-- hidden fee detection
-- renewal clause review
+## Limitations
 
----
-
-# Challenge Context
-
-This project was built for the **DataVita OpenClaw Challenge**.
-
-The objective was to demonstrate practical use of OpenClaw within a real AI workflow.
-
-DocAware uses OpenClaw as the primary orchestration layer for document analysis while combining additional NLP and LLM components to deliver a practical end-to-end user experience.
-
----
-
-# Known Limitations
-
-- Not legal advice
-- OCR quality depends on document quality
-- AI explanations depend on API availability
-- Semantic scanning can increase processing time
-- Complex legal interpretation still requires professional review
-
----
-
-# Future Improvements
-
-Potential enhancements:
-
-- downloadable PDF risk reports
-- document comparison mode
-- user authentication
-- persistent document history
-- clause confidence scoring
-- multi-document comparison
-- improved semantic classification
-
----
-
-# Disclaimer
-
-DocAware is an informational AI tool and does not provide legal advice.
+DocAware highlights potential issues for further investigation; it does not provide legal advice. Its score is based on detected categories, not a validated measure of legal risk. Extraction quality, OCR, model output and external service availability can affect the results.

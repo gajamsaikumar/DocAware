@@ -25,8 +25,6 @@ class TextExtractor:
 
         if suffix == ".pdf":
             import pdfplumber
-            from pdf2image import convert_from_path
-            import pytesseract
 
             pages = []
 
@@ -36,6 +34,10 @@ class TextExtractor:
 
                     if not text.strip():
                         try:
+                            # OCR dependencies are optional for PDFs with text.
+                            from pdf2image import convert_from_path
+                            import pytesseract
+
                             images = convert_from_path(
                                 str(path),
                                 first_page=i,
